@@ -849,6 +849,21 @@ const fitLens = () => { camera.aspect = innerWidth / innerHeight; camera.fov = c
 fitLens(); addEventListener('resize', () => { fitLens(); renderer.setSize(innerWidth, innerHeight); refreshHud(); });
 if (camera.aspect < 1) { camera.position.set(-3, 34, 34); controls.target.set(-3, 0, -2); }   // portrait: centre between field and village, pull back
 const FREEZE = new URLSearchParams(location.search).has('freeze');   // headless shots: hold the fast-forwarded frame
+// AI-LA akıllı tahta bu sayfayı iframe içinde açar; "Tahtaya al" o anki açının görüntüsünü buradan ister.
+// Çizim ile okuma aynı adımda yapılır, böylece preserveDrawingBuffer gerekmez. En uzun kenar 1920 px.
+addEventListener('message', e => {
+  const m = e.data;
+  if (!m || m.tur !== 'aila-goruntu-iste' || !e.source) return;
+  let url = null;
+  try {
+    renderer.render(scene, camera);
+    const c = renderer.domElement, k = Math.min(1, 1920 / Math.max(c.width, c.height));
+    const o = document.createElement('canvas'); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k);
+    o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);
+    url = o.toDataURL('image/jpeg', 0.9);
+  } catch (err) { console.error(err); }
+  e.source.postMessage({ tur: 'aila-goruntu', id: m.id, url }, e.origin === 'null' ? '*' : e.origin);
+});
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); tick(FREEZE ? 0 : dt); renderer.render(scene, camera); });
 let hourF = 10, idleHour = 10, lastK = -1;
 function setSky(h) {
